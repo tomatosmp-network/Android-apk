@@ -1,0 +1,12 @@
+{
+  "appId": "com.voxelcraft.game3d",
+  "appName": "VoxelCraft 3D",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
