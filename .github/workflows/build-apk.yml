@@ -33,15 +33,60 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Configure AndroidManifest & strings.xml for Native Google Sign-In
+      - name: Configure AndroidManifest, Icons & strings.xml
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if ! grep -q "usesCleartextTraffic" "$MANIFEST"; then
             sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
           fi
+
           if [ -d "resources/android/res" ]; then
             cp -r resources/android/res/* android/app/src/main/res/
+          elif [ -f "icon.png" ]; then
+            python3 - << 'PYEOF'
+import os, subprocess, sys
+try:
+    from PIL import Image, ImageDraw
+except ImportError:
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "pillow"])
+    from PIL import Image, ImageDraw
+
+img = Image.open("icon.png").convert("RGBA")
+res_dir = "android/app/src/main/res"
+os.makedirs(os.path.join(res_dir, "values"), exist_ok=True)
+with open(os.path.join(res_dir, "values/ic_launcher_background.xml"), "w") as f:
+    f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#2B5C9E</color>\n</resources>\n')
+
+densities = {
+    "mipmap-mdpi": (48, 108),
+    "mipmap-hdpi": (72, 162),
+    "mipmap-xhdpi": (96, 216),
+    "mipmap-xxhdpi": (144, 324),
+    "mipmap-xxxhdpi": (192, 432),
+}
+for folder, (legacy_sz, fg_sz) in densities.items():
+    out = os.path.join(res_dir, folder)
+    os.makedirs(out, exist_ok=True)
+    # Square legacy icon
+    sq = img.resize((legacy_sz, legacy_sz), Image.Resampling.LANCZOS)
+    sq.save(os.path.join(out, "ic_launcher.png"))
+    # Round legacy icon
+    mask = Image.new("L", (legacy_sz, legacy_sz), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, legacy_sz - 1, legacy_sz - 1), fill=255)
+    rnd = Image.new("RGBA", (legacy_sz, legacy_sz), (0, 0, 0, 0))
+    rnd.paste(sq, (0, 0), mask)
+    rnd.save(os.path.join(out, "ic_launcher_round.png"))
+    # Adaptive foreground (centered 66% safe zone)
+    fg = Image.new("RGBA", (fg_sz, fg_sz), (0, 0, 0, 0))
+    inner_sz = int(fg_sz * 0.66)
+    inner = img.resize((inner_sz, inner_sz), Image.Resampling.LANCZOS)
+    off = (fg_sz - inner_sz) // 2
+    fg.paste(inner, (off, off), inner)
+    fg.save(os.path.join(out, "ic_launcher_foreground.png"))
+print("Generated all mipmap icons from icon.png!")
+PYEOF
           fi
+
           STRINGS="android/app/src/main/res/values/strings.xml"
           if ! grep -q "server_client_id" "$STRINGS"; then
             sed -i 's|</resources>|    <string name="server_client_id">305604796389-t5e7udl9fjp1iroofd5g5l8vjp5rf1vh.apps.googleusercontent.com</string>\n</resources>|' "$STRINGS"
