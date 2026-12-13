@@ -10747,7 +10747,7 @@
           if (st) st.textContent = 'Opening Google Account picker...';
           const ga = window.Capacitor.Plugins.GoogleAuth;
           const cid = getGoogleClientId();
-          try { await ga.initialize({ clientId: cid, scopes: ['profile', 'email'], grantOfflineAccess: true }); } catch (_) {}
+          try { await ga.initialize({}); } catch (_) {}
           const res = await ga.signIn();
           if (!res || !res.email) {
             if (st) st.textContent = '❌ Google Sign-In cancelled or empty.';
@@ -10769,7 +10769,7 @@
           openProfileSetupModal();
         } catch (err) {
           const msg = (err && (err.message || err.errorMessage)) ? (err.message || err.errorMessage) : String(err);
-          if (st) st.textContent = '⚠️ Google Sign-In Error: ' + msg;
+          const code = (err && err.code !== undefined) ? ` [${err.code}]` : ''; if (st) st.textContent = `⚠️ Google Sign-In Error${code}: ${msg}`;
         }
       }
 
