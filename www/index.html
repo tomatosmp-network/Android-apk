@@ -10730,6 +10730,49 @@
         openProfileSetupModal();
       }
 
+      function isNativeCapacitorGoogleAuth() {
+        return Boolean(
+          typeof window !== 'undefined' &&
+          window.Capacitor &&
+          typeof window.Capacitor.isNativePlatform === 'function' &&
+          window.Capacitor.isNativePlatform() &&
+          window.Capacitor.Plugins &&
+          window.Capacitor.Plugins.GoogleAuth
+        );
+      }
+
+      async function triggerNativeAndroidGoogleSignIn() {
+        const st = document.getElementById('google-auth-status');
+        try {
+          if (st) st.textContent = 'Opening Google Account picker...';
+          const ga = window.Capacitor.Plugins.GoogleAuth;
+          const cid = getGoogleClientId();
+          try { await ga.initialize({ clientId: cid, scopes: ['profile', 'email'], grantOfflineAccess: true }); } catch (_) {}
+          const res = await ga.signIn();
+          if (!res || !res.email) {
+            if (st) st.textContent = '❌ Google Sign-In cancelled or empty.';
+            return;
+          }
+          googleUser = {
+            sub: res.id || res.email,
+            name: res.name || res.displayName || res.givenName || res.email.split('@')[0],
+            given_name: res.givenName || res.name || 'Player',
+            email: res.email,
+            picture: res.imageUrl || '',
+            exp: Math.floor(Date.now() / 1000) + 86400 * 30,
+            idToken: (res.authentication && res.authentication.idToken) || ''
+          };
+          try { localStorage.setItem(GOOGLE_AUTH_KEY, JSON.stringify(googleUser)); } catch (_) {}
+          syncGoogleProfileToUI();
+          showToast(`Signed in with Google: ${googleUser.name} ✓`);
+          closeModal('google-signin-modal');
+          openProfileSetupModal();
+        } catch (err) {
+          const msg = (err && (err.message || err.errorMessage)) ? (err.message || err.errorMessage) : String(err);
+          if (st) st.textContent = '⚠️ Google Sign-In Error: ' + msg;
+        }
+      }
+
       function initGoogleSignInButton() {
         const cid = getGoogleClientId();
         const btnEl = document.getElementById('google-gsi-button');
@@ -10738,6 +10781,21 @@
         const cidInput = document.getElementById('input-google-client-id');
         if (cidInput && cid && !cidInput.value) cidInput.value = cid;
         if (setupEl) setupEl.classList.toggle('hidden', Boolean(VOXELCRAFT_CONFIG.GOOGLE_CLIENT_ID));
+
+        // Native Android APK Google Sign-In (Capacitor GoogleAuth Plugin)
+        if (isNativeCapacitorGoogleAuth()) {
+          if (msgEl) msgEl.classList.add('hidden');
+          if (btnEl) {
+            btnEl.innerHTML = '';
+            const nBtn = document.createElement('button');
+            nBtn.type = 'button';
+            nBtn.className = 'flex items-center justify-center gap-2.5 px-4 py-2.5 bg-white text-[#1f1f1f] border border-[#747775] rounded font-semibold text-sm shadow-sm active:scale-95 cursor-pointer w-[260px]';
+            nBtn.innerHTML = '<span style="font-weight:900;font-size:16px;color:#4285F4;">G</span><span>Sign in with Google</span>';
+            nBtn.addEventListener('click', () => { playSound('click'); triggerNativeAndroidGoogleSignIn(); });
+            btnEl.appendChild(nBtn);
+          }
+          return;
+        }
 
         if (!cid) {
           if (btnEl) btnEl.innerHTML = '';
@@ -10813,6 +10871,9 @@
       });
       bindGsiBtn('btn-google-signout', () => {
         playSound('click');
+        if (isNativeCapacitorGoogleAuth()) {
+          try { window.Capacitor.Plugins.GoogleAuth.signOut().catch(() => {}); } catch (_) {}
+        }
         if (typeof google !== 'undefined' && google.accounts && google.accounts.id) {
           try { google.accounts.id.disableAutoSelect(); } catch (_) {}
         }
