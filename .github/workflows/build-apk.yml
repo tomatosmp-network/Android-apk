@@ -43,13 +43,10 @@ jobs:
           if [ -d "resources/android/res" ]; then
             cp -r resources/android/res/* android/app/src/main/res/
           elif [ -f "icon.png" ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil
             python3 - << 'PYEOF'
-          import os, subprocess, sys
-          try:
-              from PIL import Image, ImageDraw
-          except ImportError:
-              subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "pillow"])
-              from PIL import Image, ImageDraw
+          import os
+          from PIL import Image, ImageDraw
 
           img = Image.open("icon.png").convert("RGBA")
           res_dir = "android/app/src/main/res"
