@@ -23,7 +23,7 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Install Capacitor dependencies
+      - name: Install Capacitor & Native GoogleAuth dependencies
         run: npm install
 
       - name: Add Android platform & sync web assets
@@ -33,12 +33,27 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Enable cleartext & fullscreen in AndroidManifest
+      - name: Configure AndroidManifest & strings.xml for Native Google Sign-In
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if ! grep -q "usesCleartextTraffic" "$MANIFEST"; then
             sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
           fi
+          if [ -d "resources/android/res" ]; then
+            cp -r resources/android/res/* android/app/src/main/res/
+          fi
+          STRINGS="android/app/src/main/res/values/strings.xml"
+          if ! grep -q "server_client_id" "$STRINGS"; then
+            sed -i 's|</resources>|    <string name="server_client_id">305604796389-t5e7udl9fjp1iroofd5g5l8vjp5rf1vh.apps.googleusercontent.com</string>\n</resources>|' "$STRINGS"
+          fi
+
+      - name: Install fixed debug.keystore & print SHA-1
+        run: |
+          mkdir -p ~/.android
+          if [ -f "debug.keystore" ]; then
+            cp debug.keystore ~/.android/debug.keystore
+          fi
+          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1|SHA256" || true
 
       - name: Build Android Debug APK
         run: |
@@ -52,4 +67,3 @@ jobs:
           name: VoxelCraft-3D-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
-          
